@@ -351,7 +351,7 @@ def appkit_mouse_process(pipe):
             # Also, make sure to re-bind "self" just in case it
             # returns something else!
             # pylint: disable=self-cls-assignment
-            self = super(MacMouseSetup, self).init()
+            self = objc.super(MacMouseSetup, self).init()
             self.handler = handler
             # Unlike Python's __init__, initializers MUST return self,
             # because they are allowed to return any object!

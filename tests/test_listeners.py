@@ -1,18 +1,25 @@
 """Tests for listener subprocesses."""
 
 # pylint: disable=protected-access,no-self-use
+import sys
+import types
 from unittest import TestCase
+from unittest import mock
 
 import inputs
 
-from inputs.devices.mouse._mac import QuartzMouseBaseListener
+from inputs.devices.mouse._mac import (
+    AppKitMouseBaseListener,
+    QuartzMouseBaseListener,
+    appkit_mouse_process,
+)
 from inputs.libi.errors import UnknownEventType
-from inputs.devices.keyboard._mac import AppKitKeyboardListener
+from inputs.devices.keyboard._mac import (
+    AppKitKeyboardListener,
+    mac_keyboard_process,
+)
 from inputs.libi.baselistener import BaseListener
 from inputs.libi.c import iter_unpack
-from unittest import mock
-
-from inputs.devices.mouse._mac import AppKitMouseBaseListener
 
 mock._magics.add("__round__")
 
@@ -834,3 +841,89 @@ class AppKitKeyboardListenerTestCase(TestCase):
         mock_get_event_key_code.assert_called_once_with(event)
         mock_get_event_type.assert_called_once_with(event)
         mock_write_to_pipe.assert_called_once_with(listener.events)
+
+
+def _make_fake_pyobjc_modules():
+    """Build minimal fake PyObjC modules where only objc.super provides init()."""
+
+    class FakeNSObject:
+        @classmethod
+        def alloc(cls):
+            return cls()
+
+    super_calls = []
+
+    class _ObjCSuperProxy:
+        def __init__(self, instance):
+            self._instance = instance
+
+        def init(self):
+            return self._instance
+
+    def fake_objc_super(cls, instance):
+        super_calls.append((cls, instance))
+        return _ObjCSuperProxy(instance)
+
+    objc_mod = types.ModuleType("objc")
+    objc_mod.python_method = lambda func: func
+    objc_mod.super = fake_objc_super
+
+    appkit_mod = types.ModuleType("AppKit")
+    appkit_mod.NSApplication = mock.MagicMock()
+    appkit_mod.NSApp = mock.MagicMock()
+
+    foundation_mod = types.ModuleType("Foundation")
+    foundation_mod.NSObject = FakeNSObject
+
+    cocoa_mod = types.ModuleType("Cocoa")
+    cocoa_mod.NSEvent = mock.MagicMock()
+    for mask_name in (
+        "NSKeyDownMask",
+        "NSKeyUpMask",
+        "NSFlagsChangedMask",
+        "NSLeftMouseDownMask",
+        "NSLeftMouseUpMask",
+        "NSRightMouseDownMask",
+        "NSRightMouseUpMask",
+        "NSMouseMovedMask",
+        "NSLeftMouseDraggedMask",
+        "NSRightMouseDraggedMask",
+        "NSMouseEnteredMask",
+        "NSMouseExitedMask",
+        "NSScrollWheelMask",
+        "NSOtherMouseDownMask",
+        "NSOtherMouseUpMask",
+    ):
+        setattr(cocoa_mod, mask_name, 1)
+
+    pyobjc_mod = types.ModuleType("PyObjCTools")
+    pyobjc_mod.AppHelper = mock.MagicMock()
+
+    modules = {
+        "AppKit": appkit_mod,
+        "Foundation": foundation_mod,
+        "Cocoa": cocoa_mod,
+        "PyObjCTools": pyobjc_mod,
+        "objc": objc_mod,
+    }
+    return modules, super_calls
+
+
+class MacProcessObjCSuperTestCase(TestCase):
+    """Test Mac listener subprocess setup uses objc.super for NSObject subclasses."""
+
+    def test_mac_keyboard_process_uses_objc_super(self):
+        """mac_keyboard_process initializes MacKeyboardSetup via objc.super."""
+        modules, super_calls = _make_fake_pyobjc_modules()
+        with mock.patch.dict(sys.modules, modules):
+            mac_keyboard_process(mock.MagicMock())
+        self.assertEqual(len(super_calls), 1)
+        modules["PyObjCTools"].AppHelper.runEventLoop.assert_called_once()
+
+    def test_appkit_mouse_process_uses_objc_super(self):
+        """appkit_mouse_process initializes MacMouseSetup via objc.super."""
+        modules, super_calls = _make_fake_pyobjc_modules()
+        with mock.patch.dict(sys.modules, modules):
+            appkit_mouse_process(mock.MagicMock())
+        self.assertEqual(len(super_calls), 1)
+        modules["PyObjCTools"].AppHelper.runEventLoop.assert_called_once()
