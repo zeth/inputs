@@ -92,7 +92,7 @@ def mac_keyboard_process(pipe):
             # returns something else!
 
             # pylint: disable=self-cls-assignment
-            self = super(MacKeyboardSetup, self).init()
+            self = objc.super(MacKeyboardSetup, self).init()
 
             self.handler = handler
 
