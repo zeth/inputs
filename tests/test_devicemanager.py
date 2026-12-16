@@ -251,6 +251,18 @@ class DeviceManagerTestCase(TestCase):
         self.assertEqual(self.device_manger.get_event_string("Repeat", 0x01), "REP_MAX")
         self.assertEqual(self.device_manger.get_event_string("Sound", 0x01), "SND_BELL")
 
+    def test_get_relative_hi_res_event_string(self):
+        """get_event_string resolves Linux hi-res wheel relative codes."""
+        self.assertEqual(
+            self.device_manger.get_event_string("Relative", 0x0A), "REL_RESERVED"
+        )
+        self.assertEqual(
+            self.device_manger.get_event_string("Relative", 0x0B), "REL_WHEEL_HI_RES"
+        )
+        self.assertEqual(
+            self.device_manger.get_event_string("Relative", 0x0C), "REL_HWHEEL_HI_RES"
+        )
+
     def test_get_event_string_on_win(self):
         """get_event_string returns an event string on Windows."""
         inputs.manager.WIN = True

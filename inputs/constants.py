@@ -653,6 +653,9 @@ RELATIVE_AXES = (
     (0x07, "REL_DIAL"),
     (0x08, "REL_WHEEL"),
     (0x09, "REL_MISC"),
+    (0x0A, "REL_RESERVED"),
+    (0x0B, "REL_WHEEL_HI_RES"),
+    (0x0C, "REL_HWHEEL_HI_RES"),
     (0x0F, "REL_MAX"),
     (0x0F + 1, "REL_CNT"),
 )
