@@ -10,7 +10,7 @@ from pathlib import PurePath
 
 import inputs.devices
 import inputs.devices.led
-from inputs.devices.led.led import LED, SystemLED
+from inputs.devices.led.led import GamepadLED, LED, SystemLED
 from inputs.libi.c import iter_unpack
 
 import inputs
@@ -262,3 +262,34 @@ class SystemLEDTestCase(TestCase):
         manager = setup_mock_manager()
         led = SystemLED(manager, SLED_PATH, SLED_NAME)
         self.assertTrue(led.device)
+
+
+class GamepadLEDTestCase(TestCase):
+    """Test the GamepadLED class."""
+
+    def test_gamepadled_match_device(self):
+        """GamepadLED associates with a matching gamepad and sets char path."""
+        gamepad = mock.MagicMock()
+        gamepad.get_number.return_value = 0
+        gamepad.get_char_device_path.return_value = CHARPATH
+        gamepad.leds = []
+        manager = mock.MagicMock()
+        manager.gamepads = [gamepad]
+
+        led = GamepadLED(manager, "/sys/class/leds/xpad0", "xpad0")
+        self.assertIs(led.gamepad, gamepad)
+        self.assertEqual(led._character_device_path, CHARPATH)
+        self.assertEqual(gamepad.leds, [led])
+
+    def test_gamepadled_no_matching_gamepad(self):
+        """GamepadLED does not crash when no gamepad matches the xpad index."""
+        gamepad = mock.MagicMock()
+        gamepad.get_number.return_value = 1
+        gamepad.leds = []
+        manager = mock.MagicMock()
+        manager.gamepads = [gamepad]
+
+        led = GamepadLED(manager, "/sys/class/leds/xpad0", "xpad0")
+        self.assertIsNone(led.gamepad)
+        self.assertIsNone(led._character_device_path)
+        self.assertEqual(gamepad.leds, [])
